@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+config TEST_STRESS_DURATION_MS
+	int "Duration of each stress test, in milliseconds"
+	default 5000
+
+source "Kconfig.zephyr"

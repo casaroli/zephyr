@@ -1,0 +1,58 @@
+common:
+  tags:
+    - posix
+    - timerfd
+tests:
+  portability.posix.timerfd:
+    # 1 tier0 platform per supported architecture
+    platform_key:
+      - arch
+      - simulation
+    integration_platforms:
+      - qemu_riscv64
+  portability.posix.timerfd.newlib:
+    toolchain_exclude:
+      - zephyr/gnu
+      - zephyr/llvm
+    platform_exclude:
+      - intel_ehl_crb
+      - lpcxpresso55s06
+    filter: TOOLCHAIN_HAS_NEWLIB == 1
+    extra_configs:
+      - CONFIG_NEWLIB_LIBC=y
+    # 1 tier0 platform per supported architecture
+    platform_key:
+      - arch
+      - simulation
+    integration_platforms:
+      - qemu_riscv64
+  portability.posix.timerfd.armclang_std_libc:
+    toolchain_allow: armclang
+    extra_configs:
+      - CONFIG_ARMCLANG_STD_LIBC=y
+    # 1 tier0 platform per supported architecture
+    platform_key:
+      - arch
+      - simulation
+    integration_platforms:
+      - qemu_riscv64
+  portability.posix.timerfd.arcmwdtlib:
+    toolchain_allow: arcmwdt
+    extra_configs:
+      - CONFIG_ARCMWDT_LIBC=y
+    # 1 tier0 platform per supported architecture
+    platform_key:
+      - arch
+      - simulation
+    integration_platforms:
+      - qemu_riscv64
+  # Run the tests against timerfd of the Linux host, to check that they expect the same behavior
+  portability.posix.timerfd.native:
+    filter: CONFIG_NATIVE_LIBC
+    extra_args: CONF_FILE=prj_native.conf
+    platform_allow:
+      - native_sim
+      - native_sim/native/64
+    integration_platforms:
+      - native_sim
+      - native_sim/native/64

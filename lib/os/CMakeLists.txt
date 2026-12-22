@@ -63,6 +63,11 @@ if(CONFIG_ZVFS)
       math(EXPR add_size_sum "${add_size_sum} + ${final_eventfd_size}")
     endif()
 
+    # The same applies to timerfds
+    if(CONFIG_ZVFS_TIMERFD)
+      math(EXPR add_size_sum "${add_size_sum} + ${CONFIG_ZVFS_TIMERFD_MAX}")
+    endif()
+
     if(CONFIG_ZVFS_OPEN_MAX LESS "${add_size_sum}")
       # Only warn if default value 0 has been modified
       if(NOT CONFIG_ZVFS_OPEN_MAX EQUAL 0)

@@ -557,6 +557,7 @@ Base OS:
   files:
     - include/zephyr/sys/
     - include/zephyr/zvfs/eventfd.h
+    - include/zephyr/zvfs/timerfd.h
     - lib/os/
     - tests/lib/printk/
     - tests/lib/p4workq/

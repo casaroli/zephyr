@@ -66,6 +66,30 @@ config ZVFS_EVENTFD_IGNORE_MIN
 
 endif # ZVFS_EVENTFD
 
+menuconfig ZVFS_TIMERFD
+	bool "ZVFS timer file descriptor support"
+	depends on SYS_CLOCK_EXISTS
+	depends on TIMEOUT_64BIT
+	imply ZVFS_POLL
+	select POLL
+	select ZVFS_FDTABLE
+	help
+	  Enable support for ZVFS timer file descriptors. The expirations of a
+	  timer are read from its file descriptor, which can be used together
+	  with others in calls like poll and select.
+
+if ZVFS_TIMERFD
+
+config ZVFS_TIMERFD_MAX
+	int "Maximum number of ZVFS timer file descriptors"
+	default 1
+	range 1 4096
+	help
+	  Maximum number of timer file descriptors that can be open at the same
+	  time. The file descriptor table is made large enough for them.
+
+endif # ZVFS_TIMERFD
+
 config ZVFS_POLL
 	bool "ZVFS poll"
 	select POLL

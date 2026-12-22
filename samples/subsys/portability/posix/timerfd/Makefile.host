@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# This makefile builds the sample for Linux
+
+timerfd: src/main.c
+	mkdir -p build
+	$(CC) $^ -o build/$@

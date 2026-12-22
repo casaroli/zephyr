@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright The Zephyr Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+config TIMERFD
+	bool "Support for timerfd"
+	depends on SYS_CLOCK_EXISTS
+	depends on TIMEOUT_64BIT
+	select ZVFS if !TC_PROVIDES_TIMERFD
+	select ZVFS_TIMERFD if !TC_PROVIDES_TIMERFD
+	help
+	  Enable support for timer file descriptors, timerfd, as on Linux. The
+	  expirations of a timer are read from its file descriptor, which can be
+	  used together with others in calls like poll and select.

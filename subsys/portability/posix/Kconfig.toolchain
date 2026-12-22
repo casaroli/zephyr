@@ -242,3 +242,7 @@ config TC_PROVIDES_XSI_USER_GROUPS
 
 config TC_PROVIDES_XSI_WIDE_CHAR
 	bool
+
+# timerfd is a Linux extension, not a POSIX Option Group
+config TC_PROVIDES_TIMERFD
+	bool

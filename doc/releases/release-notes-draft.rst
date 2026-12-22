@@ -486,6 +486,13 @@ Libraries / Subsystems
       groups of :rfc:`3418`, the SNMP-MPD-MIB of :rfc:`3412` and, with
       :kconfig:option:`CONFIG_SNMP_FRAMEWORK_MIB`, the SNMP-FRAMEWORK-MIB of :rfc:`3411`.
 
+* POSIX
+
+  * Timers can be used through file descriptors with ``timerfd_create()``, as on Linux
+    (:kconfig:option:`CONFIG_TIMERFD`), so that one ``poll()`` or ``select()`` call can wait for
+    timers, sockets and other file descriptors. :c:func:`zvfs_timerfd` provides the same without
+    the POSIX API (:kconfig:option:`CONFIG_ZVFS_TIMERFD`).
+
 * PTP Clock
 
   * :c:func:`ptp_clock_adjust_rate` adjusts the clock rate by an offset in scaled parts per

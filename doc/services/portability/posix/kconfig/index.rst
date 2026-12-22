@@ -36,5 +36,7 @@ implementation of the POSIX API.
 * :kconfig:option:`CONFIG_POSIX_SEM_VALUE_MAX`
 * :kconfig:option:`CONFIG_TIMER_CREATE_WAIT`
 * :kconfig:option:`CONFIG_THREAD_STACK_INFO`
+* :kconfig:option:`CONFIG_TIMERFD`
 * :kconfig:option:`CONFIG_ZVFS_EVENTFD_MAX`
 * :kconfig:option:`CONFIG_ZVFS_FDTABLE`
+* :kconfig:option:`CONFIG_ZVFS_TIMERFD_MAX`

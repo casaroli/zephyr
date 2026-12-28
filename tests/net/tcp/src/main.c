@@ -139,6 +139,7 @@ static enum test_case_no {
 	TEST_CLIENT_SACK = 36,
 	TEST_CLIENT_CWND = 37,
 	TEST_SERVER_GRO = 38,
+	TEST_SERVER_FIN_BEFORE_DATA_ACK = 39,
 } test_case_no;
 
 static enum test_state t_state;
@@ -174,6 +175,7 @@ static void handle_client_fin_ack_with_data_test(net_sa_family_t af, struct tcph
 static void handle_client_seq_validation_test(net_sa_family_t af, struct tcphdr *th);
 static void handle_server_ack_validation_test(struct net_pkt *pkt);
 static void handle_server_fin_ack_after_data_test(net_sa_family_t af, struct tcphdr *th);
+static void handle_server_fin_before_data_ack_test(net_sa_family_t af, struct tcphdr *th);
 static void handle_server_ack_at_window_edge_test(struct tcphdr *th);
 static void handle_server_gro(struct tcphdr *th);
 
@@ -912,6 +914,9 @@ static int tester_send(const struct device *dev, struct net_pkt *pkt)
 		break;
 	case TEST_SERVER_GRO:
 		handle_server_gro(&th);
+		break;
+	case TEST_SERVER_FIN_BEFORE_DATA_ACK:
+		handle_server_fin_before_data_ack_test(net_pkt_family(pkt), &th);
 		break;
 	case TEST_TCP_PKT_LINEARIZE_FRAG_CHAIN:
 		/* Ignore RST/response TX while exercising tcp_pkt_linearize(). */
@@ -7377,6 +7382,125 @@ ZTEST(net_tcp, test_server_fin_ack_after_data)
 	/* Connection is in TIME_WAIT state, context will be released
 	 * after K_MSEC(CONFIG_NET_TCP_TIME_WAIT_DELAY), so wait for it.
 	 */
+	k_sleep(K_MSEC(CONFIG_NET_TCP_TIME_WAIT_DELAY));
+}
+
+/* In this test the peer closes its direction before it acknowledges our data.
+ * Our FIN has to come after this data, so it has to wait for the ACK.
+ */
+static void handle_server_fin_before_data_ack_test(net_sa_family_t af, struct tcphdr *th)
+{
+	struct net_pkt *reply = NULL;
+
+	switch (t_state) {
+	case T_SYN:
+	case T_SYN_ACK:
+	case T_DATA_ACK:
+		/* The same start as in the test above */
+		handle_server_fin_ack_after_data_test(af, th);
+		return;
+	case T_DATA:
+		test_verify_flags(th, PSH | ACK);
+
+		/* This FIN does not acknowledge the data */
+		reply = prepare_fin_ack_packet(af, net_htons(MY_PORT), net_htons(PEER_PORT));
+		seq++;
+		ack += sizeof(TEST_FIN_ACK_AFTER_DATA_RSP) - 1;
+		t_state = T_FIN;
+		break;
+	case T_FIN:
+		/* The FIN is acknowledged, but our FIN has to wait */
+		test_verify_flags(th, ACK);
+		zassert_equal(net_ntohl(th->th_seq), ack,
+			      "Unexpected SEQ in T_FIN, got %d, expected %d",
+			      net_ntohl(th->th_seq), ack);
+		zassert_equal(net_ntohl(th->th_ack), seq,
+			      "Unexpected ACK in T_FIN, got %d, expected %d",
+			      net_ntohl(th->th_ack), seq);
+		t_state = T_FIN_ACK;
+
+		/* This acknowledges the data */
+		reply = prepare_ack_packet(af, net_htons(MY_PORT), net_htons(PEER_PORT));
+		break;
+	case T_FIN_ACK:
+		test_verify_flags(th, FIN | ACK);
+		zassert_equal(net_ntohl(th->th_seq), ack,
+			      "Unexpected SEQ in T_FIN_ACK, got %d, expected %d",
+			      net_ntohl(th->th_seq), ack);
+		zassert_equal(net_ntohl(th->th_ack), seq,
+			      "Unexpected ACK in T_FIN_ACK, got %d, expected %d",
+			      net_ntohl(th->th_ack), seq);
+
+		ack++;
+		t_state = T_CLOSING;
+
+		reply = prepare_ack_packet(af, net_htons(MY_PORT), net_htons(PEER_PORT));
+		break;
+	default:
+		zassert_true(false, "%s unexpected state", __func__);
+		return;
+	}
+
+	zassert_ok(net_recv_data(net_iface, reply), "%s failed", __func__);
+}
+
+/* Verify that the application gets the end of the connection if the peer
+ * sends its FIN before it acknowledges our data.
+ * Test case scenario IPv4
+ *   send SYN, expect SYN ACK, send ACK with Data, expect ACK,
+ *   expect Data,
+ *   send FIN,ACK that does not acknowledge the Data,
+ *   expect ACK,
+ *   send ACK for the Data,
+ *   expect FIN,ACK after the Data,
+ *   send ACK
+ *   any failures cause test case to fail.
+ */
+ZTEST(net_tcp, test_server_fin_before_data_ack)
+{
+	struct net_context *ctx;
+	int ret;
+
+	test_case_no = TEST_SERVER_FIN_BEFORE_DATA_ACK;
+
+	t_state = T_SYN;
+	seq = ack = 0;
+
+	ret = net_context_get(NET_AF_INET, NET_SOCK_STREAM, NET_IPPROTO_TCP, &ctx);
+	zassert_ok(ret, "Failed to get net_context");
+
+	net_context_ref(ctx);
+
+	ret = net_context_bind(ctx, (struct net_sockaddr *)&my_addr_s,
+			       sizeof(struct net_sockaddr_in));
+	zassert_ok(ret, "Failed to bind net_context");
+
+	ret = net_context_listen(ctx, 1);
+	zassert_ok(ret, "Failed to listen on net_context");
+
+	ret = net_context_accept(ctx, test_fin_ack_after_data_accept_cb,
+				 K_NO_WAIT, NULL);
+	zassert_ok(ret, "Failed to set accept on net_context");
+
+	/* Trigger the peer to send SYN */
+	handle_server_fin_before_data_ack_test(NET_AF_INET, NULL);
+
+	/* The request */
+	test_sem_take(K_MSEC(100), __LINE__);
+
+	ret = net_context_send(accepted_ctx, TEST_FIN_ACK_AFTER_DATA_RSP,
+			       sizeof(TEST_FIN_ACK_AFTER_DATA_RSP) - 1, NULL,
+			       K_NO_WAIT, NULL);
+	zassert_equal(ret, sizeof(TEST_FIN_ACK_AFTER_DATA_RSP) - 1,
+		      "Failed to send data to peer %d", ret);
+
+	/* The end of the connection */
+	test_sem_take(K_MSEC(100), __LINE__);
+	zassert_equal(t_state, T_CLOSING, "The peer did not get our FIN");
+
+	net_context_put(ctx);
+	net_context_put(accepted_ctx);
+
 	k_sleep(K_MSEC(CONFIG_NET_TCP_TIME_WAIT_DELAY));
 }
 

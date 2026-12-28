@@ -5251,8 +5251,13 @@ static enum net_verdict tcp_in(struct tcp *conn, struct net_pkt *pkt,
 			}
 
 			/* We are closing the connection, send a FIN to peer */
-			if (conn->in_close && conn->send_data_total == 0) {
-				if (fin) {
+			if ((conn->in_close || conn->fin_received) &&
+			    conn->send_data_total == 0) {
+				if (conn->fin_received) {
+					/* It was acknowledged when it arrived */
+					next = TCP_LAST_ACK;
+					tcp_setup_last_ack_timer(conn);
+				} else if (fin) {
 					/* If FIN was also present in the processed
 					 * packet, acknowledge that and jump directly
 					 * to TCP_LAST_ACK.
@@ -5364,6 +5369,16 @@ data_recv:
 		if (fin) {
 			keep_alive_timer_stop(conn);
 			conn_ack(conn, + 1);
+
+			if (conn->send_data_total > 0) {
+				/* Our FIN comes after this data. So wait until
+				 * the peer has acknowledged all of it.
+				 */
+				conn->fin_received = true;
+				tcp_out(conn, ACK);
+				break;
+			}
+
 			tcp_out(conn, FIN | ACK);
 			conn_seq(conn, + 1);
 			tcp_setup_retransmission(conn);
